@@ -22,6 +22,6 @@ first** (write the story), **track progress** inside each story via the
 |---|-------|--------|---------|
 | [001](001-sycl-image-generation.md) | SYCL image generation (stable-diffusion.cpp) | Review | On-demand text-to-image through the llama-swap UI/`/v1/images/generations`, served on the B70 via SYCL. Implemented + validated (SDXL 512²/768²/1024²); awaiting PR review. |
 | [002](002-civitai-downloader.md) | Civitai model downloads (proving model: CyberRealistic Pony) | Review | `make add-model REPO=civitai:<id>` + `models.yaml` entries with `repo: civitai:…`. CyberRealistic Pony (SDXL/Pony fine-tune) added and serving 1024² in ~28 s on the B70. Stacked on story 001. |
-| [003](003-qwen4-strata-bakeoff.md) | Qwen4 bake-off vs Intel Strata (SYCL) | Draft | Fair 5× programming-task comparison: LiteLLM/llama.cpp vs Strata on B70; single-model OK if Strata wins. |
+| [003](003-qwen4-strata-bakeoff.md) | Qwen4 bake-off vs Intel Strata (SYCL) | Approved | Direct-to-engine 5× coding bake-off; best config/quant per arm; Docker Strata or source build; single-model OK if Strata wins. |
 
-_Overall: 0 done / 2 in review / 1 draft / 3 total._
+_Overall: 0 done / 1 approved / 2 in review / 3 total._
