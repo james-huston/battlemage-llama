@@ -76,15 +76,16 @@ RUN mkdir -p /tmp/neo && cd /tmp/neo && \
 # -----------------------------------------------------------------------------
 # Build llama.cpp with SYCL backend
 #
-# LLAMA_CPP_REF defaults to 'master' (always latest). Pin to a specific tag
-# like 'b5678' for reproducible builds: docker compose build --build-arg
-# LLAMA_CPP_REF=b5678
+# LLAMA_CPP_REF: pin a release tag for reproducible builds (preferred), or use
+# 'master' for tip-of-tree. Last upgrade (2026-12-09): v1.1.1 — MoE XMX typed
+# GEMM, BMG D=256 FA routing, DPAS flash-attn for q4_0/q8_0 KV, post-1.0 SYCL.
+# Override: docker compose build --build-arg LLAMA_CPP_REF=master
 #
 # -DGGML_SYCL=ON         enables the SYCL backend for Intel GPUs
 # -DGGML_SYCL_F16=ON     uses FP16 on XMX engines — ~2.4x faster prompt prefill
 # -DCMAKE_BUILD_TYPE=Release  standard optimized build
 # -----------------------------------------------------------------------------
-ARG LLAMA_CPP_REF=master
+ARG LLAMA_CPP_REF=v1.1.1
 RUN git clone --depth 1 --branch ${LLAMA_CPP_REF} \
         https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp && \
     cd /tmp/llama.cpp && \
@@ -106,10 +107,17 @@ RUN git clone --depth 1 --branch ${LLAMA_CPP_REF} \
 # -DSD_SYCL=ON flips on GGML_SYCL. sd-server serves OpenAI /v1/images/generations
 # (+ SDAPI), which llama-swap proxies. Pin SD_CPP_REF for reproducible builds.
 # -----------------------------------------------------------------------------
-ARG SD_CPP_REF=master
-RUN git clone --recurse-submodules --shallow-submodules --depth 1 --branch ${SD_CPP_REF} \
-        https://github.com/leejet/stable-diffusion.cpp.git /tmp/sd.cpp && \
-    cd /tmp/sd.cpp && \
+# Pin sd.cpp so tip-of-tree breakage doesn't block llama.cpp / llama-swap bumps.
+# c6dfa9de was tip on the 2026-10-31 rebuild; master as of 2026-12-09 fails to
+# compile (missing #include <set> in name_conversion.cpp). Fetch-by-SHA (not
+# --branch) so commit pins work the same as tags/branches.
+ARG SD_CPP_REF=c6dfa9def12fd0cb36ac7149ba30a75792bedbf0
+RUN mkdir -p /tmp/sd.cpp && cd /tmp/sd.cpp && \
+    git init && \
+    git remote add origin https://github.com/leejet/stable-diffusion.cpp.git && \
+    git fetch --depth 1 origin ${SD_CPP_REF} && \
+    git checkout FETCH_HEAD && \
+    git submodule update --init --recursive --depth 1 && \
     cmake -B build -G Ninja \
         -DSD_SYCL=ON \
         -DGGML_SYCL_F16=ON \
@@ -129,9 +137,12 @@ RUN git clone --recurse-submodules --shallow-submodules --depth 1 --branch ${SD_
 # Install llama-swap
 #
 # Override version at build time if needed:
-#   docker compose build --build-arg LLAMA_SWAP_VERSION=200
+#   docker compose build --build-arg LLAMA_SWAP_VERSION=280
+# Last upgrade (2026-12-09): 217 → 280 (LiteLLM streaming chunk index fix,
+# cross-site request security fix, capacity/fit router). Driver / oneAPI pins
+# intentionally left unchanged — see docs/upgrading.md.
 # -----------------------------------------------------------------------------
-ARG LLAMA_SWAP_VERSION=217
+ARG LLAMA_SWAP_VERSION=280
 RUN wget -qO /tmp/llama-swap.tar.gz \
         "https://github.com/mostlygeek/llama-swap/releases/download/v${LLAMA_SWAP_VERSION}/llama-swap_${LLAMA_SWAP_VERSION}_linux_amd64.tar.gz" && \
     mkdir -p /opt/llama-swap/bin && \

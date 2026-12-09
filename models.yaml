@@ -704,3 +704,41 @@ models:
       Validated 2026-10-31 on llama.cpp 8956c76: smoke OK, tool calling 6/6 required PASS (parallel advisory: warn, serializes calls);
       deepseek routing splits reasoning_content cleanly (no think-tag leak).
       llama-bench tg128 31 t/s, pp512 1187 t/s. Dense but faster than the 27B Qwens (fused QKV).
+
+  # ===========================================================================
+  # QWEN 4 (Dec 2026) — Qwen4-35B-A3B only open-weight so far. MoE 35B/3B-active
+  # + ~11.5 GB Engram (PLE) table. Fits the 32 GB B70 only with Engram lazy-
+  # loaded from disk/CPU (--lazy-mode on -ot per_layer_token_embd=CPU). Needs
+  # llama.cpp >= v1.1.1 (#33626). Text-only for now (no mmproj). Split GGUF:
+  # part 1 = weights, part 2 = engram; point --model at 00001, keep both colocated.
+  # ===========================================================================
+
+  - name: qwen4-35b-a3b
+    enabled: true
+    decode_tps: 76
+    litellm:
+      description: "Qwen4 35B-A3B MoE (Dec 2026) ~76 t/s; Engram lazy-offload; tools OK but ignores tool_choice:required."
+      supports_function_calling: true
+      supports_tool_choice: false
+      supports_reasoning: true
+    ctx: 65536
+    temp: 1.0
+    top_p: 0.95
+    reasoning_format: deepseek
+    extra: "--top-k 20 --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU"
+    repo: unsloth/Qwen4-35B-A3B-GGUF
+    file: "UD-Q4_K_XL/*"
+    dir: qwen4-35b-a3b
+    out: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+    source: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF (Apache-2.0)"
+    notes: >-
+      ~24.7 GB weights + ~11.5 GB Engram (IQ4_NL) split. Unsloth UD-Q4_K_XL for
+      32 GB GPUs. Engram MUST stay off-VRAM via lazy-mode + -ot CPU or the B70
+      OOMs. Thinking sampling per Unsloth (temp 1.0, top_p 0.95, top_k 20).
+      Started at 64k ctx (1M native — raise after decode-vs-depth check).
+      No mmproj (text-only). Download needs hf CLI (split glob).
+      Validated 2026-12-09 on llama.cpp v1.1.1: smoke OK; tool calling 6/7
+      (basic/roundtrip/multi/no-tool/streaming/parallel PASS; tool_choice:required
+      NOT honored — answers in prose → supports_tool_choice: false). deepseek
+      routing splits reasoning_content cleanly. llama-bench tg128 76 t/s,
+      pp512 943 t/s (Engram on CPU via -ot).
