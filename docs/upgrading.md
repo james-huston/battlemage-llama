@@ -13,8 +13,8 @@ Everything lives in [`Dockerfile`](../Dockerfile) build args:
 
 | Component | ARG | Notes |
 | --- | --- | --- |
-| llama.cpp | `LLAMA_CPP_REF` | `master` (latest at build time) or a tag like `b9409` for reproducibility |
-| llama-swap | `LLAMA_SWAP_VERSION` | release number, e.g. `217` |
+| llama.cpp | `LLAMA_CPP_REF` | release tag (preferred) e.g. `v1.1.1`, or `master` for tip-of-tree |
+| llama-swap | `LLAMA_SWAP_VERSION` | release number, e.g. `280` |
 | compute-runtime | `COMPUTE_RUNTIME_VERSION` | Level-Zero GPU driver, e.g. `26.18.38308.1` |
 | IGC (graphics compiler) | `IGC_VERSION` + `IGC_BUILD` | e.g. `2.34.4` + `21428` (the `+BUILD` suffix) |
 | gmmlib | `GMMLIB_VERSION` | shipped *with* the compute-runtime release, e.g. `22.10.0` |
@@ -23,6 +23,46 @@ Everything lives in [`Dockerfile`](../Dockerfile) build args:
 Known-good snapshot (2026-05-29): llama.cpp `master`, llama-swap `217`,
 compute-runtime `26.18.38308.1`, IGC `2.34.4+21428`, gmmlib `22.10.0`,
 oneAPI `2025.3.0-...-devel-ubuntu24.04`.
+
+### Upgrade log
+
+**2026-10-31** — llama.cpp `master` @ `8956c76` (0.8.0-dev), other pins unchanged.
+Validation: all 26 chat models passed `make test-models`; MoE decode improved
+(qwen3.6-35b-a3b 79 → 96 t/s, qwen3.6-27b 25 → 27 t/s). Rollback image:
+`battlemage-llama:pre-2026-10-31`.
+
+**2026-12-09** — **scoped** bump: llama.cpp `v1.1.1` + llama-swap `280` only.
+Driver (compute-runtime / IGC / gmmlib) and oneAPI base image left at the
+2026-05 pins so we can attribute any regression to the inference stack, not the
+compiler/driver. `SD_CPP_REF` pinned to `c6dfa9de` (sd.cpp tip as of the
+2026-10-31 rebuild) — not an intentional sd.cpp upgrade; tip-of-tree `master`
+failed to compile (`std::set` used without `#include <set>`), which would have
+blocked the image rebuild. Why llama.cpp + llama-swap:
+
+- **llama.cpp `8956c76` → `v1.1.1`** (~1130 commits, crossed the 1.0 line): MoE
+  XMX typed GEMM (#32730, ~+19% decode on 35B-A3B-class MoEs), BMG D=256 FA
+  vector-kernel routing (#30606, measured on B70), DPAS flash-attn for
+  q4_0/q8_0 KV (#31125), plus GDN/Inkling/NVFP4 SYCL fixes. Pin the tag (not
+  `master`) so the image is reproducible.
+- **llama-swap `217` → `280`**: LiteLLM streaming fix (loading chunks now carry
+  `choices[].index` — missing index crashed LiteLLM), cross-site request
+  security fix (v277), capacity/fit router and other QoL.
+
+**Deferred** (revisit after this upgrade validates clean):
+
+| Component | Pinned | Upstream (as of 2026-12-09) | Why wait |
+| --- | --- | --- | --- |
+| compute-runtime + IGC + gmmlib | `26.18.38308.1` / `2.34.4+21428` / `22.10.0` | `26.44.40734.8` / `2.43.9+23453` / `22.10.2` | Matched trio; isolate from llama.cpp first |
+| oneAPI base image | `intel/oneapi-basekit:2025.3.0-…` | `intel/oneapi-toolkit:2026.2.1-…` (basekit deprecated) | New image name + compiler; SYCL.md claims large prefill wins on 2026.1 — own experiment |
+| stable-diffusion.cpp | `c6dfa9de` (2026-10-31) | `master` (broken build: missing `<set>`) | Unblock rebuild only; revisit once upstream compiles again |
+
+Rebuild status (2026-12-09): previous image tagged `battlemage-llama:pre-2026-12-09`;
+new image up. Verified: `llama-swap` v280, `llama-server` 1.1.1 (`1579b02`),
+`sycl-ls` shows B70 `[1.15.38308+1]`, `/v1/models` returns 28 models.
+`make test-models`: **26/26 chat OK**; `sdxl` + `cyberrealistic-pony` reported FAIL
+only because host lacks PyYAML so the harness didn't skip `engine: sd-server`
+models (chat 404). Manual `POST /v1/images/generations` for `sdxl` → HTTP 200.
+Still TODO: tool-use suite, MoE re-bench / `decode_tps` refresh.
 
 ## 1. Check what's current upstream
 
@@ -80,11 +120,12 @@ ARG IGC_VERSION=2.34.4
 ARG IGC_BUILD=21428
 ARG GMMLIB_VERSION=22.10.0
 ...
-ARG LLAMA_SWAP_VERSION=217
+ARG LLAMA_CPP_REF=v1.1.1
+ARG LLAMA_SWAP_VERSION=280
 ```
 
-Leave `LLAMA_CPP_REF=master` to track latest, or pin a tag (`b9409`) if you want the
-exact build to be reproducible.
+Prefer a release tag for `LLAMA_CPP_REF` (reproducible). Use `master` only when
+intentionally chasing tip-of-tree SYCL fixes.
 
 ## 4. Rebuild
 

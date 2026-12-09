@@ -14,10 +14,51 @@
       "name": "LiteLLM",
       "options": {
         "baseURL": "https://llm.araxia.cc/v1",
-        "apiKey": "{env:OPENCODE_LITELLM_API_KEY}"
+        "apiKey": "{env:OPENCODE_LITELLM_API_KEY}",
+        // Big-context turns make the B70 prefill a near-full prompt before the
+        // first token — observed up to ~2 min. headerTimeout is the critical
+        // one: no response byte arrives until prefill finishes. Aligned with
+        // LiteLLM's 900s server-side ceiling.
+        "headerTimeout": 300000,
+        "timeout": 900000,
+        "chunkTimeout": 120000
       },
       "models": {
-        // ---- Qwen3.6 (newest) ----
+        // ---- Qwen4 (Dec 2026): Engram lazy-offload; validate tool calling on B70 ----
+        "qwen4-35b-a3b": {
+          "name": "Qwen4 35B A3B",
+          "tool_call": true, // structured tools OK; tool_choice:required ignored
+          "reasoning": true,
+          "limit": { "context": 65536, "output": 16384 }
+        },
+
+        // ---- Candidates (2026-10-31): all thinkers, tool calling incl. forced choice ----
+        "qwen3.8-27b-q4": {
+          "name": "Qwen3.8 27B",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": { "context": 65536, "output": 16384 }
+        },
+        "nemotron-3.5-lightning-30b-a3b": {
+          "name": "Nemotron 3.5 Lightning 30B A3B",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": { "context": 131072, "output": 16384 }
+        },
+        "laguna-xs-2.1": {
+          "name": "Laguna XS 2.1 (33B A3B coder)",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": { "context": 131072, "output": 16384 }
+        },
+        "muse-glimmer-30b": {
+          "name": "Muse Glimmer 30B",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": { "context": 65536, "output": 16384 }
+        },
+
+        // ---- Qwen3.6 ----
         "qwen3.6-35b-a3b-q4-thinking": {
           "name": "Qwen3.6 35B A3B Thinking",
           "tool_call": true,
