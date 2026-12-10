@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved
+Review
 
 <!-- Draft -> Approved -> InProgress -> Review -> Done. Keep README.md table in sync. -->
 
@@ -59,32 +59,26 @@ Strata setup (likely behind LiteLLM later, or direct if the proxy hurts).
 ## Tasks / Subtasks
 
 - [x] **Lock protocol** (AC: 1–3) — decisions recorded 2026-12-09
-  - [ ] Pin exact Arm A serve command (direct to llama-swap/`llama-server`,
-        best MTP/quant flags once chosen)
-  - [ ] Pin Strata version + Docker or source build recipe + serve command
-- [ ] **Author the programming test** (AC: 1)
-  - [ ] Freeze LRU+TTL prompt + checker under
+  - [x] Pin Arm A: direct `:11434` model `qwen4-35b-a3b` (UD-Q4_K_XL + Engram CPU)
+  - [x] Pin Strata: control/engine **0.1.78 sycl-port** in `battlemage-llama` container
+        (host ZE broken); L0 V1 force + `STRATA_ARENA_ALIAS_CHECK=0`
+- [x] **Author the programming test** (AC: 1)
+  - [x] Freeze LRU+TTL prompt + checker under
         `docs/investigations/qwen4-strata-bakeoff/`
-  - [ ] Dry-run once on Arm A: confirm not trivial, not length-starved
-- [ ] **Arm A config bake-off → 5×** (AC: 2, 4)
-  - [ ] Candidates: current UD-Q4_K_XL (baseline); enable MTP/draft if
-        llama.cpp v1.1.1 supports it cleanly on SYCL; optionally UD-IQ4_XS
-  - [ ] Pick winner (fastest among configs that stay coherent + pass dry-run)
-  - [ ] Preload; 5 timed trials direct to engine; save `runs/arm-a/`
-  - [ ] Score with checker
-- [ ] **Stand up Strata on this B70** (AC: 3, 5, 6)
-  - [ ] Search for official/community Docker image; else build SYCL engine
-        from recent source (bleeding edge OK for Qwen4)
-  - [ ] GGUF route: `strata launch` and/or split/pack/profile; try
-        UD-Q4_K_XL and UD-IQ4_XS **with MTP** first (community best)
-  - [ ] Coherence smoke; confirm Level Zero sees the B70
-  - [ ] Stop battlemage-llama so the card is exclusive during Arm B
-- [ ] **Arm B config bake-off → 5×** (AC: 3, 4)
-  - [ ] Pick winner config; preload; 5 timed trials; save `runs/arm-b/`
-  - [ ] Score with the same checker
-- [ ] **Write up + decide** (AC: 5, 7)
-  - [ ] Fill RESULTS.md; story → Review
-  - [ ] If switching: follow-up for Strata-behind-LiteLLM (or direct)
+  - [x] Dry-run on Arm A: max_tokens raised to 16384 after length-starve
+- [x] **Arm A config bake-off → 5×** (AC: 2, 4)
+  - [x] Winner = shipped UD-Q4_K_XL (no llama.cpp MTP on this path)
+  - [x] Preload; 5 timed trials; `runs/arm-a/`; **3/5 PASS**, median **22.4 s**
+- [x] **Stand up Strata on this B70** (AC: 3, 5, 6)
+  - [x] Release tarball engine (GHCR denied); run via battlemage image for ZE
+  - [x] Prepared UD-Q4_K_XL pack + profile; `--stream-experts`; API on `:8095`
+  - [x] Short smoke OK; long decode stalls (verify window) — see RESULTS
+  - [x] Stopped battlemage during Arm B; restored after
+- [x] **Arm B config bake-off → 5×** (AC: 3, 4)
+  - [x] Attempted MTP on/off, thinking on/off, 64k/16k — **0 valid completions**
+- [x] **Write up + decide** (AC: 5, 7)
+  - [x] RESULTS.md filled; **keep Arm A**; story → Review
+  - [ ] Switch follow-up: N/A (Strata not viable yet)
 
 ## Programming test (frozen candidate)
 
